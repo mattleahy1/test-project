@@ -1,0 +1,9 @@
+{
+  "strategy": "round-robin",
+  "minActive": 1,
+  "targetInFlight": 16,
+  "scaleInDelayMs": 60000,
+  "backends": [
+    { "id": "app-1", "url": "http://127.0.0.1:9001" }
+  ]
+}
