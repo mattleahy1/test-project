@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Fleet overview · Fleet Balancer</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to dashboard</a>
+  <header class="topbar">
+    <div class="bar-inner">
+      <a class="brand" href="#fleet" aria-label="Fleet Balancer, fleet overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Fleet Balancer</a>
+      <div class="feed"><span class="feed-state" id="feed-state">Connecting</span><span class="timestamp" id="updated"></span></div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <noscript><p>This dashboard needs JavaScript to retrieve live measurements.</p></noscript>
+    <div class="scope-row">
+      <div class="scope">
+        <a id="back" class="back" href="#fleet" hidden><span aria-hidden="true">←</span> Back to fleet</a>
+        <h1 id="title">Fleet overview</h1>
+        <p id="scope-meta" class="scope-meta">Connecting to load balancers…</p>
+      </div>
+      <fieldset class="window">
+        <legend>Time window</legend>
+        <div class="range-buttons">
+          <button type="button" data-minutes="5" aria-pressed="true" aria-label="5 minutes">5m</button>
+          <button type="button" data-minutes="15" aria-pressed="false" aria-label="15 minutes">15m</button>
+          <button type="button" data-minutes="60" aria-pressed="false" aria-label="1 hour">1h</button>
+        </div>
+      </fieldset>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <section class="kpis" aria-label="Key metrics">
+      <article class="kpi"><h2>Request rate</h2><p class="kpi-figure"><strong id="k-rate">—</strong> <span>req/s</span></p><p id="k-requests" class="kpi-note">Waiting for traffic data</p></article>
+      <article class="kpi"><h2>Mean latency</h2><p class="kpi-figure"><strong id="k-latency">—</strong> <span>ms</span></p><p class="kpi-note">Per completed request</p></article>
+      <article class="kpi"><h2>Backend health</h2><p class="kpi-figure"><strong id="k-healthy">—</strong><span id="k-total"></span></p><p class="kpi-note" id="k-health-note">Waiting for health checks</p></article>
+      <article class="kpi"><h2>Server errors</h2><p class="kpi-figure"><strong id="k-errors">—</strong></p><p class="kpi-note" id="k-error-note">5xx responses</p></article>
+    </section>
+    <div class="charts">
+      <section class="panel chart" data-field="rate" aria-labelledby="traffic-title">
+        <div class="chart-heading"><h2 id="traffic-title">Traffic</h2><span class="chart-unit"><i></i> Requests / sec</span></div>
+        <div class="plot"><canvas role="img" tabindex="0" aria-label="Traffic chart"></canvas><p class="chart-empty" hidden></p><output class="readout" hidden></output></div>
+      </section>
+      <section class="panel chart" data-field="latencyMs" aria-labelledby="latency-title">
+        <div class="chart-heading"><h2 id="latency-title">Latency</h2><span class="chart-unit"><i></i> Mean · ms</span></div>
+        <div class="plot"><canvas role="img" tabindex="0" aria-label="Latency chart"></canvas><p class="chart-empty" hidden></p><output class="readout" hidden></output></div>
+      </section>
+    </div>
+    <section class="panel listing" id="instances-panel" aria-labelledby="instances-title">
+      <div class="table-heading"><h2 id="instances-title">Load balancers</h2><span class="table-count" id="instance-count"></span></div>
+      <div class="table-scroll">
+        <table><thead><tr><th scope="col">Instance</th><th scope="col">Status</th><th scope="col" class="number">Request rate</th><th scope="col" class="number">Mean latency</th><th scope="col" class="number">Healthy backends</th><th scope="col" class="number">In flight</th></tr></thead><tbody id="instances"></tbody></table>
+      </div>
+    </section>
+    <section class="panel listing" aria-labelledby="backends-title">
+      <div class="table-heading"><h2 id="backends-title">Backend health</h2><span id="backend-count" class="table-count"></span></div>
+      <div class="table-scroll">
+        <table id="backend-table"><thead><tr><th scope="col">Backend</th><th scope="col" class="instance-column">Instance</th><th scope="col">Health</th><th scope="col">Routing</th><th scope="col">Address</th><th scope="col" class="number">In flight</th></tr></thead><tbody id="backends"></tbody></table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

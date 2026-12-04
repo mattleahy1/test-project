@@ -85,11 +85,28 @@ The exporter sends OTLP/HTTP JSON to `/v1/metrics` under the base endpoint. To s
 | `lb.backend.active` | Whether each backend participates in routing, 0 or 1. |
 | `lb.backend.in_flight` | Requests currently assigned to each configured backend. |
 
-## Dashboard integration
+## Fleet dashboard
 
-A future dashboard can poll the read-only `GET /v1/status` endpoint on each replica for its current routing state and query a metrics store fed by the Collector for history. Join the status field `instanceId` to the telemetry resource attribute `service.instance.id`, and backend `id` to the metric attribute `backend.id`. Sum per-replica rates for fleet throughput. Keep health grouped by replica to show cases where only one balancer can reach a backend.
+Run the dashboard alongside a local balancer with `npm run dashboard` and open [the dashboard](http://127.0.0.1:8090). To try it with two running replicas and sample traffic, use `npm run dashboard:demo` instead. The demo starts two balancers and two application servers on loopback, sends real HTTP requests through them, and shuts them down together on Ctrl-C. The traffic generator pauses after a minute without dashboard activity and resumes when you return.
 
-Example status response for one instance:
+To monitor an existing fleet, start a single dashboard process with a comma-separated list of management origins. Each target must run the dashboard-capable version of the balancer. Use a distinct `INSTANCE_ID` per replica.
+
+~~~sh
+DASHBOARD_TARGETS=http://lb-east.internal:8081,http://lb-west.internal:8081 \
+npm run dashboard
+~~~
+
+The overview charts request throughput and mean latency for the last **5, 15, or 60 minutes**. Select an instance name to drill into its traffic, latency, routing strategy and backend health. The instance link can be bookmarked. Health is observed from each balancer's point of view, so a backend shared by two balancers contributes two health observations.
+
+The dashboard server polls the configured management endpoints. The browser talks only to the dashboard. `DASHBOARD_HOST` and `DASHBOARD_PORT` default to `127.0.0.1` and `8090`. `DASHBOARD_TARGETS` defaults to `http://127.0.0.1:8081`. For remote machines, make their management interfaces reachable from the dashboard host through your private network or a tunnel. Use an authenticated gateway if sharing dashboard access beyond that network.
+
+Each balancer records an hour of recent completions in memory. The charts use 10-second intervals. Fleet mean latency is total request duration divided by total completed requests, so a busy replica contributes proportionally. New replicas accumulate history from startup, and a restart clears that replica's history. Unreachable replicas are identified individually and are excluded from the current fleet totals. The dashboard works with OpenTelemetry export enabled or disabled. Use a Collector and a metrics store for longer retention.
+
+### Management API
+
+The read-only `GET /v1/dashboard-snapshot` adds traffic buckets to the current status. Each bucket carries the completed request count, 5xx outcomes and the sum of request durations in milliseconds. The original `GET /v1/status` remains available for routing state. The dashboard exposes its aggregate at `GET /api/fleet?minutes=5`; supported windows are 5, 15 and 60 minutes.
+
+Example status response for one instance
 
 ~~~json
 {

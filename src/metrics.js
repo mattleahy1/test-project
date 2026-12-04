@@ -1,12 +1,7 @@
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { defaultResource, resourceFromAttributes } from '@opentelemetry/resources';
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
-
-const endUnobservedRequest = () => {};
-const disabledMetrics = {
-  startRequest: () => endUnobservedRequest,
-  shutdown: async () => {},
-};
+import { TrafficHistory } from './traffic.js';
 
 function milliseconds(name, fallback) {
   const value = process.env[name];
@@ -18,12 +13,12 @@ function milliseconds(name, fallback) {
   return ms;
 }
 
-export function createMetrics({ instanceId, getBackends }) {
+function createExporterInstruments(instanceId, getBackends) {
   const exporter = process.env.OTEL_METRICS_EXPORTER?.trim();
   const endpoint = process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-  if (process.env.OTEL_SDK_DISABLED?.toLowerCase() === 'true' || exporter === 'none') return disabledMetrics;
+  if (process.env.OTEL_SDK_DISABLED?.toLowerCase() === 'true' || exporter === 'none') return null;
   if (exporter && exporter !== 'otlp') throw new Error('OTEL_METRICS_EXPORTER must be otlp or none');
-  if (!exporter && !endpoint) return disabledMetrics;
+  if (!exporter && !endpoint) return null;
   const protocol = process.env.OTEL_EXPORTER_OTLP_METRICS_PROTOCOL || process.env.OTEL_EXPORTER_OTLP_PROTOCOL;
   if (protocol && protocol !== 'http/json') throw new Error('The supported OTLP metrics protocol is http/json');
 
@@ -64,21 +59,31 @@ export function createMetrics({ instanceId, getBackends }) {
     }
   }, [healthy, active, inFlight]);
 
+  return { requests, duration, activeRequests, provider };
+}
+
+export function createMetrics({ instanceId, getBackends }) {
+  const instruments = createExporterInstruments(instanceId, getBackends);
+  const traffic = new TrafficHistory();
   return {
+    traffic,
     startRequest(backendId) {
       const start = performance.now();
       let completed = false;
-      activeRequests.add(1);
+      instruments?.activeRequests.add(1);
       return (statusCode) => {
         if (completed) return;
         completed = true;
+        const durationMs = performance.now() - start;
+        traffic.record(statusCode, durationMs);
+        if (!instruments) return;
         const attributes = { 'http.response.status_code': statusCode };
         if (backendId != null) attributes['backend.id'] = backendId;
-        activeRequests.add(-1);
-        requests.add(1, attributes);
-        duration.record((performance.now() - start) / 1000, attributes);
+        instruments.activeRequests.add(-1);
+        instruments.requests.add(1, attributes);
+        instruments.duration.record(durationMs / 1000, attributes);
       };
     },
-    shutdown: () => provider.shutdown(),
+    shutdown: async () => instruments?.provider.shutdown(),
   };
 }

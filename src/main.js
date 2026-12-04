@@ -31,9 +31,9 @@ async function main() {
   const options = settings();
   let config = readConfig(options.configPath);
   let generation = 1;
-  const startedAt = new Date().toISOString();
   const pool = new Pool(config);
   const metrics = createMetrics({ instanceId: options.instanceId, getBackends: () => pool.snapshot() });
+  const startedAt = new Date(metrics.traffic.startedAtMs).toISOString();
   const proxy = http.createServer(createProxyHandler({ pool, metrics, upstreamTimeoutMs: options.upstreamTimeoutMs }));
   let stopping = false;
   const admin = http.createServer(adminHandler(() => {
@@ -51,7 +51,7 @@ async function main() {
       },
       backends,
     };
-  }));
+  }, () => metrics.traffic.snapshot()));
   let health;
   async function stop() {
     if (stopping) return;

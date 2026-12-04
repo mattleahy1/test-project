@@ -92,16 +92,28 @@ test('OTLP/HTTP exports instance identity, traffic, latency, and backend state',
   assert.equal(latency.unit, 's');
   assert.equal(latency.histogram.dataPoints.length, 2);
   assert.ok(latency.histogram.dataPoints.every((point) => Number(point.count) === 1 && point.sum >= 0));
+  const buckets = metrics.traffic.snapshot().buckets;
+  assert.equal(buckets.reduce((sum, b) => sum + b.count, 0), 2);
+  assert.equal(buckets.reduce((sum, b) => sum + b.errors, 0), 1);
+  const elapsed = buckets.reduce((sum, b) => sum + b.durationMs, 0);
+  const exportedElapsed = latency.histogram.dataPoints.reduce((sum, point) => sum + point.sum, 0) * 1000;
+  assert.ok(Math.abs(elapsed - exportedElapsed) < 0.001);
   assert.equal(final['lb.requests.active'].sum.dataPoints[0].asDouble, 0);
   assert.equal(final['lb.backend.in_flight'].gauge.dataPoints[0].asDouble, 0);
 });
 
-test('an explicitly disabled exporter leaves the request lifecycle usable', async (t) => {
+test('dashboard history records completed proxy requests with the exporter disabled', async (t) => {
   setEnvironment(t, {
     OTEL_METRICS_EXPORTER: 'none',
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
   });
   const metrics = createMetrics({ instanceId: 'local', getBackends: () => assert.fail('export disabled') });
-  metrics.startRequest(null)(503);
+  const end = metrics.startRequest(null);
+  assert.equal(metrics.traffic.snapshot().buckets.at(-1).count, 0);
+  end(503);
+  end(503);
+  const buckets = metrics.traffic.snapshot().buckets;
+  assert.equal(buckets.reduce((sum, b) => sum + b.count, 0), 1);
+  assert.equal(buckets.reduce((sum, b) => sum + b.errors, 0), 1);
   await metrics.shutdown();
 });

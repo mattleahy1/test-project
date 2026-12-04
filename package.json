@@ -8,6 +8,8 @@
   },
   "scripts": {
     "start": "node src/main.js",
+    "dashboard": "node src/dashboard-server.js",
+    "dashboard:demo": "node examples/dashboard-demo.js",
     "test": "node --test"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-export function adminHandler(getStatus) {
+export function adminHandler(getStatus, getTraffic) {
   return (req, res) => {
     function send(status, body, headers = {}) {
       res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
@@ -16,6 +16,8 @@ export function adminHandler(getStatus) {
       }
       case '/v1/status':
         return send(200, getStatus());
+      case '/v1/dashboard-snapshot':
+        return send(200, { ...getStatus(), traffic: getTraffic() });
       default:
         return send(404, { error: 'Unknown endpoint' });
     }
